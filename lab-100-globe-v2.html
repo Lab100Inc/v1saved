@@ -1,0 +1,1095 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
+<title>LAB 100 INC.</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@300;400;500;700&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<style>
+*,*::before,*::after{margin:0;padding:0;box-sizing:border-box}
+:root{--bg:#000a1a;--c1:#00e5ff;--c2:rgba(0,229,255,0.40);--c3:rgba(0,229,255,0.12);--green:#00e87a;--gold:#f0a500;--font:'IBM Plex Mono',monospace}
+html,body{width:100%;height:100%;background:var(--bg);color:var(--c1);font-family:var(--font);overflow:hidden}
+body::after{content:'';position:fixed;inset:0;pointer-events:none;z-index:999;background:repeating-linear-gradient(0deg,transparent,transparent 2px,rgba(0,0,0,0.018) 2px,rgba(0,0,0,0.018) 4px)}
+
+/* ═══ LOADER ═══ */
+#loader{position:fixed;inset:0;z-index:500;display:flex;flex-direction:column;align-items:center;justify-content:center;background:var(--bg);transition:opacity 0.9s}
+#loader.out{opacity:0;pointer-events:none}
+#loader.gone{display:none}
+.ld-logo{font-size:clamp(36px,7vw,80px);font-weight:700;letter-spacing:.22em;color:#fff;margin-bottom:clamp(20px,3vh,40px)}
+.ld-bar-wrap{width:clamp(200px,28vw,380px);height:1px;background:rgba(0,229,255,0.14);position:relative;margin-bottom:14px}
+#ldBar{position:absolute;left:0;top:0;height:1px;width:0;background:linear-gradient(90deg,rgba(0,229,255,0.1),var(--c1),rgba(0,229,255,0.1));box-shadow:0 0 8px var(--c1);transition:width .08s linear}
+.ld-txt{font-size:7.5px;letter-spacing:5px;color:rgba(0,229,255,0.35);text-transform:uppercase}
+
+/* ═══ APP ═══ */
+#app{position:fixed;inset:0;opacity:0;transition:opacity 0.6s;pointer-events:none}
+#app.vis{opacity:1;pointer-events:all}
+#globe-canvas{position:absolute;inset:0;z-index:0}
+
+/* ═══ HEADER ═══ */
+#hdr{position:fixed;top:0;left:0;right:0;height:52px;z-index:30;display:flex;align-items:center;padding:0 14px;gap:0;background:rgba(0,4,16,0.95);border-bottom:1px solid rgba(0,229,255,0.10);backdrop-filter:blur(22px)}
+.hd-logo{font-size:15px;font-weight:700;letter-spacing:2px;color:#fff;padding-right:18px;border-right:1px solid rgba(0,229,255,0.14);margin-right:0;flex-shrink:0}
+.hd-logo em{font-style:normal;font-weight:300;font-size:11px;color:rgba(0,229,255,0.45);margin-left:5px;letter-spacing:1px}
+.hd-seg{display:flex;flex-direction:column;align-items:center;justify-content:center;padding:0 16px;border-right:1px solid rgba(0,229,255,0.10);height:100%;min-width:80px}
+.hd-seg-val{font-size:16px;font-weight:700;color:#fff;letter-spacing:1px;line-height:1}
+.hd-seg-lbl{font-size:6px;letter-spacing:3px;color:rgba(0,229,255,0.35);text-transform:uppercase;margin-top:3px}
+.hd-status{display:flex;align-items:center;gap:6px;padding:0 16px;border-right:1px solid rgba(0,229,255,0.10);height:100%}
+.hd-status-dot{width:6px;height:6px;border-radius:50%;background:var(--green);box-shadow:0 0 6px var(--green);animation:blink 2.5s step-end infinite;flex-shrink:0}
+@keyframes blink{0%,100%{opacity:1}50%{opacity:.3}}
+.hd-status-txt{font-size:7.5px;letter-spacing:2.5px;color:rgba(255,255,255,0.50);text-transform:uppercase;white-space:nowrap}
+.hd-spacer{flex:1}
+.hd-btns{display:flex;gap:7px;flex-shrink:0}
+.hd-btn{font-family:var(--font);font-size:7px;letter-spacing:3px;text-transform:uppercase;background:transparent;border:1px solid rgba(0,229,255,0.28);color:var(--c1);padding:7px 13px;cursor:pointer;transition:all .15s}
+.hd-btn:hover{background:rgba(0,229,255,0.07);border-color:var(--c1)}
+.hd-divider{width:1px;height:20px;background:rgba(0,229,255,0.10);margin:0 7px}
+
+/* ═══ CITIES / AGENTS TOGGLE ═══ */
+#viewTabs{position:fixed;top:52px;left:0;z-index:28;display:flex;opacity:0;transition:opacity .4s}
+#viewTabs.vis{opacity:1}
+.vt{font-family:var(--font);font-size:7.5px;letter-spacing:3px;text-transform:uppercase;background:transparent;border:1px solid rgba(0,229,255,0.24);color:rgba(0,229,255,0.45);padding:7px 18px;cursor:pointer;transition:all .15s}
+.vt.active{background:rgba(0,229,255,0.08);color:var(--c1);border-color:rgba(0,229,255,0.55)}
+.vt:first-child{border-right:none}
+
+/* ═══ STATUS ROW ═══ */
+#statusRow{position:fixed;top:52px;left:220px;right:0;height:38px;z-index:26;display:flex;align-items:center;padding:0 14px;font-size:7.5px;letter-spacing:2.5px;text-transform:uppercase}
+#scanLabel{color:var(--c1);display:none}
+#scanLabel em{font-style:normal;color:#fff;font-weight:700}
+#hintLabel{color:rgba(0,229,255,0.25);display:none}
+
+/* ═══ LEFT SCAN PANEL ═══ */
+#scanPanel{position:fixed;left:0;top:90px;z-index:22;width:175px;padding:0 10px;opacity:0;transition:opacity .3s;pointer-events:none}
+#scanPanel.vis{opacity:1}
+.lsp{display:flex;justify-content:space-between;padding:5px 0;border-bottom:1px solid rgba(0,229,255,0.07);font-size:7.5px;letter-spacing:1.5px;text-transform:uppercase}
+.lsp span:first-child{color:rgba(0,229,255,0.28)}
+.lsp span:last-child{color:rgba(255,255,255,0.60);font-size:8px;text-align:right}
+.lsp-online{color:var(--green)!important}
+
+/* ═══ HEX STREAM ═══ */
+#hexWrap{position:fixed;top:90px;left:0;right:0;z-index:5;pointer-events:none;overflow:hidden;height:50px;display:none;opacity:.7}
+#hexWrap.vis{display:block}
+.hex-line{font-size:7.5px;letter-spacing:1.5px;color:rgba(0,229,255,0.18);white-space:nowrap;overflow:hidden;padding:0 8px;line-height:1.6;text-overflow:clip}
+
+/* ═══ CITY LABELS ═══ */
+#labelWrap{position:fixed;inset:0;z-index:11;pointer-events:none}
+.clab{position:absolute;transform:translateY(-50%);opacity:0;transition:opacity .4s;pointer-events:none;padding-left:14px}
+.clab.vis{opacity:1}
+.clab::before{content:'';position:absolute;left:0;top:50%;width:10px;height:1px;background:var(--c1);opacity:.7}
+.clab-name{font-size:8px;letter-spacing:2px;color:#fff;text-transform:uppercase;font-weight:500;line-height:1.2}
+.clab-time{font-size:6.5px;letter-spacing:1.5px;color:rgba(0,229,255,0.55)}
+.clab-ll{font-size:6px;letter-spacing:1px;color:rgba(0,229,255,0.25)}
+
+/* ═══ SCAN COMPLETE OVERLAY ═══ */
+#scanDone{position:fixed;inset:0;z-index:12;pointer-events:none;display:flex;flex-direction:column;align-items:center;justify-content:center;opacity:0;transition:opacity .5s}
+#scanDone.vis{opacity:1}
+.sd-top{font-size:8px;letter-spacing:4px;color:rgba(0,229,255,0.45);margin-bottom:4px}
+.sd-mid{font-size:clamp(14px,2.5vw,22px);letter-spacing:6px;color:rgba(255,255,255,0.80);font-weight:700}
+.sd-bot{font-size:7px;letter-spacing:3px;color:rgba(0,229,255,0.30);margin-top:5px}
+
+/* ═══ NET STATUS PANEL ═══ */
+#netPanel{position:fixed;right:10px;z-index:22;width:152px;opacity:0;transition:opacity .5s;pointer-events:none;font-size:7px;letter-spacing:1.5px;text-transform:uppercase}
+#netPanel.vis{opacity:1}
+.np-ttl{color:var(--c1);font-size:7.5px;margin-bottom:5px;letter-spacing:2.5px}
+.np-row{display:flex;justify-content:space-between;padding:2.5px 0}
+.np-row span:first-child{color:rgba(0,229,255,0.30)}
+.np-row span:last-child{color:rgba(255,255,255,0.50)}
+.np-bar-wrap{display:flex;align-items:center;gap:6px;padding:2px 0}
+.np-bar-lbl{color:rgba(0,229,255,0.28);width:50px;font-size:6.5px}
+.np-bar-n{color:rgba(255,255,255,0.40);width:18px;text-align:right;font-size:6.5px}
+.np-bar-track{flex:1;height:2px;background:rgba(255,255,255,0.06)}
+.np-bar-fill{height:100%}
+.np-sep{border-top:1px solid rgba(0,229,255,0.07);margin:7px 0}
+.np-agent{display:flex;justify-content:space-between;align-items:center;padding:2.5px 0}
+.np-aname{color:rgba(255,255,255,0.55);font-size:7px;letter-spacing:1.5px}
+.np-astatus{font-size:6px;letter-spacing:2px}
+.np-active{color:var(--green)}
+.np-standby{color:var(--gold)}
+.np-offline{color:rgba(255,255,255,0.22)}
+#sigBars{display:flex;gap:2px;align-items:flex-end;height:14px}
+.sb{width:3px;background:var(--c1);border-radius:1px}
+
+/* ═══ AGENTS BTN ═══ */
+#agentsBtn{position:fixed;right:10px;z-index:25;font-size:7px;letter-spacing:2.5px;text-transform:uppercase;color:var(--c1);border:1px solid rgba(0,229,255,0.30);padding:6px 10px;background:rgba(0,4,16,0.85);cursor:pointer;backdrop-filter:blur(8px);transition:all .15s;white-space:nowrap;display:none}
+#agentsBtn.vis{display:block}
+#agentsBtn:hover{background:rgba(0,229,255,0.08);border-color:var(--c1)}
+
+/* ═══ XY INDICATOR ═══ */
+#xyWrap{position:fixed;left:10px;z-index:22;opacity:0;transition:opacity .5s;pointer-events:none}
+#xyWrap.vis{opacity:1}
+#xyCanvas{display:block}
+#xyVals{font-size:6px;letter-spacing:1.5px;color:rgba(0,229,255,0.28);text-align:center;margin-top:2px}
+
+/* ═══ FILTER BAR ═══ */
+#filterBar{position:fixed;bottom:0;left:0;right:0;z-index:30;height:42px;display:flex;align-items:stretch;background:rgba(0,3,12,0.96);border-top:1px solid rgba(0,229,255,0.08);backdrop-filter:blur(22px);opacity:0;transition:opacity .5s}
+#filterBar.vis{opacity:1}
+.fb{flex:1;font-family:var(--font);font-size:6.5px;letter-spacing:2px;text-transform:uppercase;background:transparent;border:none;border-right:1px solid rgba(0,229,255,0.06);color:rgba(0,229,255,0.28);cursor:pointer;padding:0 8px;transition:color .15s,background .15s;white-space:nowrap}
+.fb:last-child{border-right:none}
+.fb.active{color:var(--c1);border:1px solid rgba(0,229,255,0.28);background:rgba(0,229,255,0.04)}
+.fb:hover:not(.active){color:rgba(0,229,255,0.55)}
+.fb sup{font-size:5.5px;opacity:.5}
+
+/* ═══ FOOTER ═══ */
+#footer{position:fixed;bottom:42px;left:0;right:0;z-index:20;height:18px;display:flex;align-items:center;justify-content:space-between;padding:0 10px;font-size:6px;letter-spacing:1.5px;color:rgba(0,229,255,0.15);text-transform:uppercase;opacity:0;transition:opacity .5s}
+#footer.vis{opacity:1}
+
+/* ═══ TOOLTIP ═══ */
+#tip{position:fixed;pointer-events:none;z-index:50;background:rgba(0,4,16,0.97);border:1px solid rgba(0,229,255,0.22);padding:4px 10px;font-size:7px;letter-spacing:2px;color:var(--c1);text-transform:uppercase;white-space:nowrap;opacity:0;transition:opacity .1s;backdrop-filter:blur(10px)}
+#tip.show{opacity:1}
+
+/* ═══ CITY PANEL (bottom sheet) ═══ */
+#cityPanel{position:fixed;bottom:0;left:0;right:0;z-index:40;height:58%;max-height:600px;background:rgba(0,5,18,0.99);border-top:1px solid rgba(0,229,255,0.14);backdrop-filter:blur(40px);transform:translateY(100%);transition:transform .46s cubic-bezier(.16,1,.3,1);display:flex;flex-direction:column;overflow:hidden}
+#cityPanel.open{transform:translateY(0)}
+.cp-x{position:absolute;top:12px;right:12px;width:22px;height:22px;background:transparent;border:1px solid rgba(0,229,255,0.18);color:rgba(0,229,255,0.40);font-size:8px;cursor:pointer;display:flex;align-items:center;justify-content:center;transition:all .15s;z-index:1}
+.cp-x:hover{color:var(--c1);border-color:var(--c1);background:rgba(0,229,255,0.06)}
+.cp-hdr{padding:13px 16px 11px;border-bottom:1px solid rgba(0,229,255,0.07);flex-shrink:0}
+.cp-node{font-size:6.5px;letter-spacing:3px;color:rgba(0,229,255,0.28);margin-bottom:4px}
+.cp-city-name{font-size:clamp(20px,4vw,30px);font-weight:700;color:#fff;letter-spacing:1px;line-height:1}
+.cp-country{font-size:10px;color:rgba(255,255,255,0.38);letter-spacing:1px;margin-top:2px}
+.cp-region{font-size:7.5px;letter-spacing:2.5px;color:var(--c1);text-transform:uppercase;margin-top:6px}
+.cp-ll{font-size:7px;letter-spacing:1px;color:rgba(0,229,255,0.28);margin-top:2px}
+.cp-time-box{margin:10px 16px;padding:9px 13px;border:1px solid rgba(0,229,255,0.12);background:rgba(0,229,255,0.025);border-left:2px solid var(--c1)}
+.cp-time-lbl{font-size:6px;letter-spacing:3px;color:rgba(0,229,255,0.28);margin-bottom:3px;text-transform:uppercase}
+.cp-time-val{font-size:clamp(22px,5vw,32px);font-weight:700;color:var(--c1);letter-spacing:4px}
+.cp-stats{display:flex;gap:7px;padding:0 16px 10px}
+.cp-stat{flex:1;border:1px solid rgba(0,229,255,0.09);padding:8px 11px;background:rgba(0,229,255,0.02)}
+.cp-stat-lbl{font-size:6px;letter-spacing:2.5px;color:rgba(0,229,255,0.28);margin-bottom:4px;text-transform:uppercase}
+.cp-stat-val{font-size:clamp(18px,3.5vw,24px);font-weight:700;color:rgba(255,255,255,0.68)}
+.cp-body{flex:1;overflow-y:auto;padding:0 16px 16px}
+.cp-body::-webkit-scrollbar{width:1px}
+.cp-body::-webkit-scrollbar-thumb{background:rgba(0,229,255,0.12)}
+.cp-sec-lbl{font-size:6.5px;letter-spacing:3px;color:rgba(0,229,255,0.24);text-transform:uppercase;margin:12px 0 7px;display:flex;align-items:center;gap:8px}
+.cp-sec-lbl::after{content:'';flex:1;height:1px;background:rgba(0,229,255,0.07)}
+.cp-tags{display:flex;flex-wrap:wrap;gap:5px;margin-bottom:10px}
+.cp-tag{font-size:6.5px;letter-spacing:2px;text-transform:uppercase;border:1px solid rgba(0,229,255,0.18);padding:3px 9px;color:rgba(0,229,255,0.55)}
+.cp-overview{font-size:9.5px;line-height:1.85;color:rgba(255,255,255,0.38);letter-spacing:.3px}
+.biz-row{display:flex;align-items:flex-start;padding:8px 0;border-bottom:1px solid rgba(0,229,255,0.05);cursor:pointer;gap:9px;transition:background .12s}
+.biz-row:hover .biz-name{color:var(--c1)}
+.biz-dot{width:4px;height:4px;border-radius:50%;background:var(--c1);flex-shrink:0;margin-top:4px}
+.biz-name{font-size:8px;letter-spacing:1.5px;color:rgba(255,255,255,0.72);text-transform:uppercase;margin-bottom:2px}
+.biz-sector{font-size:6.5px;letter-spacing:1.5px;color:rgba(0,229,255,0.35)}
+
+/* ═══ SEARCH PANEL ═══ */
+#searchPanel{position:fixed;top:76px;left:0;width:290px;height:calc(100vh - 76px);z-index:35;background:rgba(0,5,18,0.98);border-right:1px solid rgba(0,229,255,0.10);backdrop-filter:blur(32px);transform:translateX(-290px);transition:transform .42s cubic-bezier(.16,1,.3,1);display:flex;flex-direction:column}
+#searchPanel.open{transform:translateX(0)}
+.sph-ttl{font-size:6.5px;letter-spacing:3px;color:rgba(0,229,255,0.28);padding:12px 14px 6px;border-bottom:1px solid rgba(0,229,255,0.08)}
+.sph-row{display:flex;align-items:center;gap:7px;padding:8px 14px;border-bottom:1px solid rgba(0,229,255,0.08)}
+.sph-icon{font-size:12px;color:rgba(0,229,255,0.30)}
+.sph-inp{flex:1;background:transparent;border:none;outline:none;font-family:var(--font);font-size:8px;letter-spacing:1.5px;text-transform:uppercase;color:#fff;caret-color:var(--c1)}
+.sph-inp::placeholder{color:rgba(255,255,255,0.12)}
+.sp-results{flex:1;overflow-y:auto}
+.sp-results::-webkit-scrollbar{width:1px}
+.sp-results::-webkit-scrollbar-thumb{background:rgba(0,229,255,0.10)}
+.spi{padding:9px 14px;cursor:pointer;border-bottom:1px solid rgba(0,229,255,0.04);transition:background .12s}
+.spi:hover{background:rgba(0,229,255,0.04)}
+.spi-name{font-size:8px;letter-spacing:1.5px;color:rgba(255,255,255,0.68);text-transform:uppercase}
+.spi-sub{display:flex;gap:7px;margin-top:2px;font-size:6.5px;letter-spacing:1px}
+.spi-city{color:rgba(0,229,255,0.40)}
+.spi-sec{color:rgba(255,255,255,0.18)}
+</style>
+</head>
+<body>
+
+<!-- ═══ LOADER ═══ -->
+<div id="loader">
+  <div class="ld-logo">LAB 100</div>
+  <div class="ld-bar-wrap"><div id="ldBar"></div></div>
+  <div class="ld-txt" id="ldTxt">INITIALIZING NETWORK</div>
+</div>
+
+<!-- ═══ APP ═══ -->
+<div id="app">
+  <canvas id="globe-canvas"></canvas>
+
+  <!-- Header -->
+  <div id="hdr">
+    <div class="hd-logo">LAB 100 <em>INC.</em></div>
+    <div class="hd-seg" style="border-left:1px solid rgba(0,229,255,0.10)">
+      <div class="hd-seg-val" id="hdrNodeCount">100</div>
+      <div class="hd-seg-lbl">NODES</div>
+    </div>
+    <div class="hd-seg">
+      <div class="hd-seg-val" style="font-size:13px" id="cbLat">—.—° —</div>
+      <div class="hd-seg-lbl">LATITUDE</div>
+    </div>
+    <div class="hd-seg">
+      <div class="hd-seg-val" style="font-size:13px" id="cbLon">—.—° —</div>
+      <div class="hd-seg-lbl">LONGITUDE</div>
+    </div>
+    <div class="hd-seg">
+      <div class="hd-seg-val" style="font-size:13px" id="coordTime">—:—:—</div>
+      <div class="hd-seg-lbl">UTC</div>
+    </div>
+    <div class="hd-status">
+      <div class="hd-status-dot" id="statusDot"></div>
+      <div class="hd-status-txt" id="statusTxt">INITIALIZING</div>
+    </div>
+    <div class="hd-spacer"></div>
+    <div class="hd-btns">
+      <button class="hd-btn" onclick="toggleSearch()">DIRECTORY</button>
+      <div class="hd-divider"></div>
+      <button class="hd-btn">REQUEST ACCESS</button>
+    </div>
+  </div>
+
+  <!-- Cities / Agents toggle -->
+  <div id="viewTabs">
+    <button class="vt active" id="vtCities" onclick="setView('cities')">CITIES</button>
+    <button class="vt" id="vtAgents" onclick="setView('agents')">AGENTS</button>
+  </div>
+
+  <!-- Status Row -->
+  <div id="statusRow">
+    <div id="scanLabel">// <em>SCANNING NETWORK</em>&nbsp;&nbsp;CITY DOSSIER</div>
+    <div id="hintLabel">SELECT A NODE TO OPEN CITY DOSSIER</div>
+  </div>
+
+  <!-- Left Scan Panel -->
+  <div id="scanPanel">
+    <div class="lsp"><span>LATITUDE</span><span id="spLat">—</span></div>
+    <div class="lsp"><span>NODES</span><span id="spNodes">000 / 100</span></div>
+    <div class="lsp"><span>STATUS</span><span id="spStatus">SCANNING</span></div>
+  </div>
+
+  <!-- Hex Stream -->
+  <div id="hexWrap">
+    <div class="hex-line" id="hexL1"></div>
+    <div class="hex-line" id="hexL2"></div>
+    <div class="hex-line" id="hexL3"></div>
+  </div>
+
+  <!-- City Labels -->
+  <div id="labelWrap"></div>
+
+  <!-- Scan Complete -->
+  <div id="scanDone">
+    <div class="sd-top">// NETWORK SCAN COMPLETE</div>
+    <div class="sd-mid" id="sdMid">LAB 100 · ONLINE</div>
+    <div class="sd-bot">100 NODES · 100 CITIES · GLOBAL COVERAGE</div>
+  </div>
+
+  <!-- Agents View -->
+  <div id="agentsBtn" onclick="toggleAgents()">AGENTS VIEW</div>
+
+  <!-- Net Status Panel -->
+  <div id="netPanel">
+    <div class="np-ttl">// NET STATUS</div>
+    <div class="np-row"><span>NODES</span><span>100</span></div>
+    <div class="np-row"><span>AGENTS</span><span>147</span></div>
+    <div class="np-bar-wrap"><div class="np-bar-lbl">ACTIVE</div><div class="np-bar-n">39</div><div class="np-bar-track"><div class="np-bar-fill" style="width:40%;background:var(--green)"></div></div></div>
+    <div class="np-bar-wrap"><div class="np-bar-lbl">STANDBY</div><div class="np-bar-n">10</div><div class="np-bar-track"><div class="np-bar-fill" style="width:11%;background:var(--gold)"></div></div></div>
+    <div class="np-bar-wrap"><div class="np-bar-lbl">OFFLINE</div><div class="np-bar-n">98</div><div class="np-bar-track"><div class="np-bar-fill" style="width:100%;background:rgba(255,255,255,0.14)"></div></div></div>
+    <div class="np-sep"></div>
+    <div class="np-ttl">// LIVE OPS</div>
+    <div class="np-agent"><span class="np-aname">D. HARRIS</span><span class="np-astatus np-active">ACTIVE</span></div>
+    <div class="np-agent"><span class="np-aname">S. O'BRIEN</span><span class="np-astatus np-standby">STANDBY</span></div>
+    <div class="np-agent"><span class="np-aname">M. REED</span><span class="np-astatus np-active">ACTIVE</span></div>
+    <div class="np-agent"><span class="np-aname">T. NAKAMURA</span><span class="np-astatus np-offline">OFFLINE</span></div>
+    <div class="np-sep"></div>
+    <div class="np-bar-wrap"><div class="np-bar-lbl">SIGNAL</div><div id="sigBars"></div></div>
+  </div>
+
+  <!-- XY Indicator -->
+  <div id="xyWrap">
+    <canvas id="xyCanvas" width="60" height="60"></canvas>
+    <div id="xyVals"><span id="xyX">+0°</span> <span id="xyY">+0°</span></div>
+  </div>
+
+  <!-- Filter Bar -->
+  <div id="filterBar">
+    <button class="fb active" onclick="setFilter(this,'ALL')">ALL CITIES</button>
+    <button class="fb" onclick="setFilter(this,'Finance')">FINANCE <sup id="fct-Finance"></sup></button>
+    <button class="fb" onclick="setFilter(this,'Technology')">TECHNOLOGY <sup id="fct-Technology"></sup></button>
+    <button class="fb" onclick="setFilter(this,'Manufacturing')">MANUFACTURING <sup id="fct-Manufacturing"></sup></button>
+    <button class="fb" onclick="setFilter(this,'Real Estate')">REAL ESTATE <sup id="fct-Real Estate"></sup></button>
+    <button class="fb" onclick="setFilter(this,'Energy')">ENERGY <sup id="fct-Energy"></sup></button>
+    <button class="fb" onclick="setFilter(this,'Logistics')">LOGISTICS <sup id="fct-Logistics"></sup></button>
+    <button class="fb" onclick="setFilter(this,'Legal')">LEGAL <sup id="fct-Legal"></sup></button>
+  </div>
+
+  <!-- Footer -->
+  <div id="footer">
+    <span>© 2026 LAB 100 INC.</span>
+    <span id="footerCoord">—</span>
+  </div>
+
+  <!-- Tooltip -->
+  <div id="tip"></div>
+
+  <!-- City Panel -->
+  <div id="cityPanel">
+    <button class="cp-x" onclick="closePanel()">✕</button>
+    <div class="cp-hdr">
+      <div class="cp-node" id="cpNode">// NODE-000</div>
+      <div class="cp-city-name" id="cpCity">—</div>
+      <div class="cp-country" id="cpCountry">—</div>
+      <div class="cp-region" id="cpRegion">—</div>
+      <div class="cp-ll" id="cpLL">—</div>
+    </div>
+    <div class="cp-time-box">
+      <div class="cp-time-lbl">LOCAL TIME</div>
+      <div class="cp-time-val" id="cpTime">—</div>
+    </div>
+    <div class="cp-stats">
+      <div class="cp-stat"><div class="cp-stat-lbl">REPRESENTATIVES</div><div class="cp-stat-val" id="cpReps">—</div></div>
+      <div class="cp-stat"><div class="cp-stat-lbl">SECTORS</div><div class="cp-stat-val" id="cpSects">—</div></div>
+    </div>
+    <div class="cp-body">
+      <div class="cp-sec-lbl">SECTOR COVERAGE</div>
+      <div class="cp-tags" id="cpTags"></div>
+      <div class="cp-sec-lbl">OVERVIEW</div>
+      <div class="cp-overview" id="cpOverview"></div>
+      <div class="cp-sec-lbl" style="margin-top:14px">CONNECTED BUSINESSES</div>
+      <div id="cpBiz"></div>
+    </div>
+  </div>
+
+  <!-- Search Panel -->
+  <div id="searchPanel">
+    <div class="sph-ttl">BUSINESS DIRECTORY · 100 HUBS</div>
+    <div class="sph-row">
+      <span class="sph-icon">⌕</span>
+      <input class="sph-inp" id="sphInp" type="text" placeholder="Firms, cities, sectors..." spellcheck="false" autocomplete="off">
+    </div>
+    <div class="sp-results" id="spResults"></div>
+  </div>
+</div>
+
+<script>
+'use strict';
+
+// ══════════════════════════════════════
+//  100 CITIES
+// ══════════════════════════════════════
+const CITIES=[
+ {id:0, n:'New York',        c:'United States',    region:'North America', lat:40.71, lon:-74.01,tz:-5,  tier:'GLOBAL',   s:['Finance','Technology','Media','Real Estate'],     rep:4},
+ {id:1, n:'London',          c:'United Kingdom',   region:'Europe',        lat:51.51, lon:-0.13, tz:0,   tier:'GLOBAL',   s:['Finance','Legal','Logistics','Technology'],        rep:5},
+ {id:2, n:'Tokyo',           c:'Japan',            region:'East Asia',     lat:35.68, lon:139.69,tz:9,   tier:'GLOBAL',   s:['Technology','Finance','Manufacturing','Trade'],    rep:3},
+ {id:3, n:'Singapore',       c:'Singapore',        region:'Southeast Asia',lat:1.35,  lon:103.82,tz:8,   tier:'GLOBAL',   s:['Finance','Trade','Logistics','Technology'],        rep:3},
+ {id:4, n:'Dubai',           c:'UAE',              region:'Middle East',   lat:25.20, lon:55.27, tz:4,   tier:'GLOBAL',   s:['Real Estate','Trade','Finance','Energy'],          rep:4},
+ {id:5, n:'Hong Kong',       c:'China SAR',        region:'East Asia',     lat:22.32, lon:114.17,tz:8,   tier:'GLOBAL',   s:['Finance','Trade','Logistics','Real Estate'],       rep:3},
+ {id:6, n:'Paris',           c:'France',           region:'Europe',        lat:48.86, lon:2.35,  tz:1,   tier:'GLOBAL',   s:['Finance','Technology','Luxury','Real Estate'],     rep:2},
+ {id:7, n:'Frankfurt',       c:'Germany',          region:'Europe',        lat:50.11, lon:8.68,  tz:1,   tier:'GLOBAL',   s:['Finance','Logistics','Manufacturing','Technology'],rep:2},
+ {id:8, n:'São Paulo',       c:'Brazil',           region:'South America', lat:-23.55,lon:-46.63,tz:-3,  tier:'GLOBAL',   s:['Finance','Trade','Agriculture','Technology'],      rep:2},
+ {id:9, n:'Sydney',          c:'Australia',        region:'Oceania',       lat:-33.87,lon:151.21,tz:11,  tier:'GLOBAL',   s:['Finance','Real Estate','Energy','Technology'],     rep:2},
+ {id:10,n:'Toronto',         c:'Canada',           region:'North America', lat:43.65, lon:-79.38,tz:-5,  tier:'REGIONAL', s:['Finance','Technology','Real Estate','Energy'],     rep:1},
+ {id:11,n:'Shanghai',        c:'China',            region:'East Asia',     lat:31.23, lon:121.47,tz:8,   tier:'GLOBAL',   s:['Manufacturing','Trade','Finance','Technology'],    rep:3},
+ {id:12,n:'Zurich',          c:'Switzerland',      region:'Europe',        lat:47.38, lon:8.54,  tz:1,   tier:'REGIONAL', s:['Finance','Legal','Pharma','Technology'],           rep:1},
+ {id:13,n:'Amsterdam',       c:'Netherlands',      region:'Europe',        lat:52.37, lon:4.90,  tz:1,   tier:'REGIONAL', s:['Logistics','Finance','Technology','Trade'],        rep:1},
+ {id:14,n:'Seoul',           c:'South Korea',      region:'East Asia',     lat:37.57, lon:126.98,tz:9,   tier:'GLOBAL',   s:['Technology','Manufacturing','Finance','Trade'],    rep:2},
+ {id:15,n:'Mumbai',          c:'India',            region:'South Asia',    lat:19.08, lon:72.88, tz:5.5, tier:'GLOBAL',   s:['Finance','Technology','Trade','Real Estate'],      rep:2},
+ {id:16,n:'Los Angeles',     c:'United States',    region:'North America', lat:34.05, lon:-118.24,tz:-8, tier:'REGIONAL', s:['Media','Real Estate','Technology','Trade'],        rep:1},
+ {id:17,n:'Chicago',         c:'United States',    region:'North America', lat:41.88, lon:-87.63,tz:-6,  tier:'REGIONAL', s:['Finance','Logistics','Manufacturing','Real Estate'],rep:1},
+ {id:18,n:'Mexico City',     c:'Mexico',           region:'North America', lat:19.43, lon:-99.13,tz:-6,  tier:'REGIONAL', s:['Manufacturing','Finance','Trade','Real Estate'],   rep:1},
+ {id:19,n:'Johannesburg',    c:'South Africa',     region:'Africa',        lat:-26.20,lon:28.04, tz:2,   tier:'REGIONAL', s:['Finance','Mining','Trade','Real Estate'],          rep:1},
+ {id:20,n:'Madrid',          c:'Spain',            region:'Europe',        lat:40.42, lon:-3.70, tz:1,   tier:'REGIONAL', s:['Finance','Real Estate','Energy','Technology'],     rep:1},
+ {id:21,n:'Milan',           c:'Italy',            region:'Europe',        lat:45.47, lon:9.19,  tz:1,   tier:'REGIONAL', s:['Finance','Luxury','Manufacturing','Real Estate'],  rep:1},
+ {id:22,n:'Stockholm',       c:'Sweden',           region:'Europe',        lat:59.33, lon:18.07, tz:1,   tier:'REGIONAL', s:['Technology','Finance','Energy','Logistics'],       rep:1},
+ {id:23,n:'Moscow',          c:'Russia',           region:'Europe',        lat:55.76, lon:37.62, tz:3,   tier:'REGIONAL', s:['Energy','Finance','Real Estate','Trade'],          rep:1},
+ {id:24,n:'Istanbul',        c:'Turkey',           region:'Europe',        lat:41.01, lon:28.95, tz:3,   tier:'REGIONAL', s:['Trade','Finance','Real Estate','Logistics'],       rep:1},
+ {id:25,n:'Riyadh',          c:'Saudi Arabia',     region:'Middle East',   lat:24.69, lon:46.72, tz:3,   tier:'REGIONAL', s:['Energy','Finance','Real Estate','Trade'],          rep:1},
+ {id:26,n:'Beijing',         c:'China',            region:'East Asia',     lat:39.91, lon:116.39,tz:8,   tier:'GLOBAL',   s:['Technology','Finance','Manufacturing','Trade'],    rep:2},
+ {id:27,n:'Kuala Lumpur',    c:'Malaysia',         region:'Southeast Asia',lat:3.14,  lon:101.69,tz:8,   tier:'REGIONAL', s:['Finance','Technology','Trade','Real Estate'],      rep:1},
+ {id:28,n:'Bangkok',         c:'Thailand',         region:'Southeast Asia',lat:13.76, lon:100.50,tz:7,   tier:'REGIONAL', s:['Trade','Finance','Real Estate','Logistics'],       rep:1},
+ {id:29,n:'Lagos',           c:'Nigeria',          region:'Africa',        lat:6.52,  lon:3.38,  tz:1,   tier:'REGIONAL', s:['Finance','Energy','Trade','Technology'],           rep:1},
+ {id:30,n:'Buenos Aires',    c:'Argentina',        region:'South America', lat:-34.60,lon:-58.38,tz:-3,  tier:'REGIONAL', s:['Finance','Agriculture','Trade','Real Estate'],     rep:1},
+ {id:31,n:'Jakarta',         c:'Indonesia',        region:'Southeast Asia',lat:-6.21, lon:106.85,tz:7,   tier:'REGIONAL', s:['Trade','Manufacturing','Finance','Energy'],        rep:1},
+ {id:32,n:'Cairo',           c:'Egypt',            region:'Africa',        lat:30.04, lon:31.24, tz:2,   tier:'REGIONAL', s:['Trade','Finance','Real Estate','Energy'],          rep:1},
+ {id:33,n:'Tel Aviv',        c:'Israel',           region:'Middle East',   lat:32.08, lon:34.78, tz:2,   tier:'REGIONAL', s:['Technology','Finance','Trade','Real Estate'],      rep:1},
+ {id:34,n:'Nairobi',         c:'Kenya',            region:'Africa',        lat:-1.29, lon:36.82, tz:3,   tier:'REGIONAL', s:['Technology','Finance','Agriculture','Trade'],      rep:1},
+ {id:35,n:'Vienna',          c:'Austria',          region:'Europe',        lat:48.21, lon:16.37, tz:1,   tier:'REGIONAL', s:['Finance','Real Estate','Technology','Legal'],      rep:1},
+ {id:36,n:'Taipei',          c:'Taiwan',           region:'East Asia',     lat:25.03, lon:121.56,tz:8,   tier:'REGIONAL', s:['Technology','Manufacturing','Finance','Trade'],    rep:1},
+ {id:37,n:'Warsaw',          c:'Poland',           region:'Europe',        lat:52.23, lon:21.01, tz:1,   tier:'REGIONAL', s:['Finance','Technology','Real Estate','Manufacturing'],rep:1},
+ {id:38,n:'Brussels',        c:'Belgium',          region:'Europe',        lat:50.85, lon:4.35,  tz:1,   tier:'REGIONAL', s:['Legal','Finance','Logistics','Technology'],        rep:1},
+ {id:39,n:'Doha',            c:'Qatar',            region:'Middle East',   lat:25.29, lon:51.53, tz:3,   tier:'REGIONAL', s:['Energy','Finance','Real Estate','Trade'],          rep:1},
+ {id:40,n:'San Francisco',   c:'United States',    region:'North America', lat:37.77, lon:-122.42,tz:-8, tier:'REGIONAL', s:['Technology','Finance','Real Estate','Trade'],      rep:1},
+ {id:41,n:'Vancouver',       c:'Canada',           region:'North America', lat:49.28, lon:-123.12,tz:-8, tier:'REGIONAL', s:['Real Estate','Technology','Trade','Energy'],       rep:1},
+ {id:42,n:'Bogotá',          c:'Colombia',         region:'South America', lat:4.71,  lon:-74.07,tz:-5,  tier:'REGIONAL', s:['Finance','Trade','Technology','Energy'],           rep:1},
+ {id:43,n:'Santiago',        c:'Chile',            region:'South America', lat:-33.45,lon:-70.67,tz:-4,  tier:'REGIONAL', s:['Finance','Mining','Trade','Energy'],               rep:1},
+ {id:44,n:'Lima',            c:'Peru',             region:'South America', lat:-12.05,lon:-77.04,tz:-5,  tier:'REGIONAL', s:['Mining','Finance','Trade','Agriculture'],          rep:1},
+ {id:45,n:'Copenhagen',      c:'Denmark',          region:'Europe',        lat:55.68, lon:12.57, tz:1,   tier:'REGIONAL', s:['Logistics','Finance','Technology','Energy'],       rep:1},
+ {id:46,n:'Oslo',            c:'Norway',           region:'Europe',        lat:59.91, lon:10.75, tz:1,   tier:'REGIONAL', s:['Energy','Finance','Shipping','Technology'],        rep:1},
+ {id:47,n:'Helsinki',        c:'Finland',          region:'Europe',        lat:60.17, lon:24.94, tz:2,   tier:'REGIONAL', s:['Technology','Finance','Logistics','Manufacturing'],rep:1},
+ {id:48,n:'Athens',          c:'Greece',           region:'Europe',        lat:37.98, lon:23.73, tz:2,   tier:'REGIONAL', s:['Shipping','Finance','Real Estate','Trade'],        rep:1},
+ {id:49,n:'Lisbon',          c:'Portugal',         region:'Europe',        lat:38.72, lon:-9.14, tz:0,   tier:'REGIONAL', s:['Technology','Finance','Trade','Real Estate'],      rep:1},
+ {id:50,n:'Prague',          c:'Czech Republic',   region:'Europe',        lat:50.08, lon:14.44, tz:1,   tier:'REGIONAL', s:['Technology','Finance','Manufacturing','Real Estate'],rep:1},
+ {id:51,n:'Budapest',        c:'Hungary',          region:'Europe',        lat:47.50, lon:19.04, tz:1,   tier:'REGIONAL', s:['Finance','Technology','Manufacturing','Real Estate'],rep:1},
+ {id:52,n:'Dublin',          c:'Ireland',          region:'Europe',        lat:53.33, lon:-6.25, tz:0,   tier:'REGIONAL', s:['Technology','Finance','Pharma','Legal'],           rep:1},
+ {id:53,n:'Bangalore',       c:'India',            region:'South Asia',    lat:12.97, lon:77.59, tz:5.5, tier:'REGIONAL', s:['Technology','Finance','Manufacturing','Trade'],    rep:1},
+ {id:54,n:'Karachi',         c:'Pakistan',         region:'South Asia',    lat:24.86, lon:67.01, tz:5,   tier:'REGIONAL', s:['Trade','Manufacturing','Finance','Logistics'],     rep:1},
+ {id:55,n:'Manila',          c:'Philippines',      region:'Southeast Asia',lat:14.60, lon:120.98,tz:8,   tier:'REGIONAL', s:['Finance','Trade','Technology','Logistics'],        rep:1},
+ {id:56,n:'Ho Chi Minh City',c:'Vietnam',          region:'Southeast Asia',lat:10.82, lon:106.63,tz:7,   tier:'REGIONAL', s:['Manufacturing','Trade','Finance','Technology'],    rep:1},
+ {id:57,n:'Casablanca',      c:'Morocco',          region:'Africa',        lat:33.57, lon:-7.59, tz:1,   tier:'REGIONAL', s:['Trade','Finance','Real Estate','Logistics'],       rep:1},
+ {id:58,n:'Abu Dhabi',       c:'UAE',              region:'Middle East',   lat:24.47, lon:54.37, tz:4,   tier:'REGIONAL', s:['Energy','Finance','Real Estate','Trade'],          rep:1},
+ {id:59,n:'Accra',           c:'Ghana',            region:'Africa',        lat:5.56,  lon:-0.20, tz:0,   tier:'EMERGING', s:['Finance','Technology','Trade','Energy'],           rep:1},
+ {id:60,n:'Addis Ababa',     c:'Ethiopia',         region:'Africa',        lat:9.03,  lon:38.74, tz:3,   tier:'EMERGING', s:['Trade','Finance','Agriculture','Technology'],      rep:1},
+ {id:61,n:'Geneva',          c:'Switzerland',      region:'Europe',        lat:46.20, lon:6.14,  tz:1,   tier:'REGIONAL', s:['Finance','Legal','Pharma','Trade'],               rep:1},
+ {id:62,n:'Barcelona',       c:'Spain',            region:'Europe',        lat:41.39, lon:2.16,  tz:1,   tier:'REGIONAL', s:['Technology','Real Estate','Trade','Finance'],      rep:1},
+ {id:63,n:'Hamburg',         c:'Germany',          region:'Europe',        lat:53.55, lon:10.00, tz:1,   tier:'REGIONAL', s:['Logistics','Manufacturing','Trade','Finance'],     rep:1},
+ {id:64,n:'Rotterdam',       c:'Netherlands',      region:'Europe',        lat:51.92, lon:4.48,  tz:1,   tier:'REGIONAL', s:['Logistics','Trade','Energy','Manufacturing'],      rep:1},
+ {id:65,n:'Houston',         c:'United States',    region:'North America', lat:29.76, lon:-95.37,tz:-6,  tier:'REGIONAL', s:['Energy','Trade','Manufacturing','Finance'],        rep:1},
+ {id:66,n:'Dallas',          c:'United States',    region:'North America', lat:32.78, lon:-96.80,tz:-6,  tier:'REGIONAL', s:['Finance','Technology','Real Estate','Energy'],     rep:1},
+ {id:67,n:'Miami',           c:'United States',    region:'North America', lat:25.77, lon:-80.19,tz:-5,  tier:'REGIONAL', s:['Finance','Real Estate','Trade','Technology'],      rep:1},
+ {id:68,n:'Seattle',         c:'United States',    region:'North America', lat:47.61, lon:-122.33,tz:-8, tier:'REGIONAL', s:['Technology','Trade','Finance','Logistics'],        rep:1},
+ {id:69,n:'Boston',          c:'United States',    region:'North America', lat:42.36, lon:-71.06,tz:-5,  tier:'REGIONAL', s:['Finance','Technology','Pharma','Legal'],           rep:1},
+ {id:70,n:'Montreal',        c:'Canada',           region:'North America', lat:45.50, lon:-73.57,tz:-5,  tier:'REGIONAL', s:['Technology','Finance','Manufacturing','Real Estate'],rep:1},
+ {id:71,n:'Monterrey',       c:'Mexico',           region:'North America', lat:25.67, lon:-100.31,tz:-6, tier:'EMERGING', s:['Manufacturing','Trade','Finance','Energy'],        rep:1},
+ {id:72,n:'Osaka',           c:'Japan',            region:'East Asia',     lat:34.69, lon:135.50,tz:9,   tier:'REGIONAL', s:['Manufacturing','Technology','Trade','Finance'],    rep:1},
+ {id:73,n:'Shenzhen',        c:'China',            region:'East Asia',     lat:22.54, lon:114.06,tz:8,   tier:'REGIONAL', s:['Technology','Manufacturing','Trade','Finance'],    rep:1},
+ {id:74,n:'Guangzhou',       c:'China',            region:'East Asia',     lat:23.13, lon:113.26,tz:8,   tier:'REGIONAL', s:['Manufacturing','Trade','Logistics','Finance'],     rep:1},
+ {id:75,n:'Chengdu',         c:'China',            region:'East Asia',     lat:30.57, lon:104.07,tz:8,   tier:'EMERGING', s:['Technology','Manufacturing','Trade','Finance'],    rep:1},
+ {id:76,n:'Delhi',           c:'India',            region:'South Asia',    lat:28.61, lon:77.21, tz:5.5, tier:'REGIONAL', s:['Technology','Finance','Manufacturing','Trade'],    rep:1},
+ {id:77,n:'Dhaka',           c:'Bangladesh',       region:'South Asia',    lat:23.81, lon:90.41, tz:6,   tier:'EMERGING', s:['Manufacturing','Trade','Finance','Technology'],    rep:1},
+ {id:78,n:'Cape Town',       c:'South Africa',     region:'Africa',        lat:-33.93,lon:18.42, tz:2,   tier:'REGIONAL', s:['Finance','Real Estate','Trade','Energy'],          rep:1},
+ {id:79,n:'Dar es Salaam',   c:'Tanzania',         region:'Africa',        lat:-6.79, lon:39.21, tz:3,   tier:'EMERGING', s:['Trade','Finance','Agriculture','Energy'],          rep:1},
+ {id:80,n:'Tunis',           c:'Tunisia',          region:'Africa',        lat:36.82, lon:10.17, tz:1,   tier:'EMERGING', s:['Trade','Finance','Technology','Manufacturing'],    rep:1},
+ {id:81,n:'Kuwait City',     c:'Kuwait',           region:'Middle East',   lat:29.37, lon:47.98, tz:3,   tier:'REGIONAL', s:['Energy','Finance','Trade','Real Estate'],          rep:1},
+ {id:82,n:'Amman',           c:'Jordan',           region:'Middle East',   lat:31.95, lon:35.93, tz:2,   tier:'REGIONAL', s:['Finance','Trade','Technology','Real Estate'],      rep:1},
+ {id:83,n:'Colombo',         c:'Sri Lanka',        region:'South Asia',    lat:6.93,  lon:79.85, tz:5.5, tier:'EMERGING', s:['Trade','Finance','Logistics','Manufacturing'],     rep:1},
+ {id:84,n:'Hanoi',           c:'Vietnam',          region:'Southeast Asia',lat:21.03, lon:105.85,tz:7,   tier:'EMERGING', s:['Manufacturing','Trade','Technology','Finance'],    rep:1},
+ {id:85,n:'Yangon',          c:'Myanmar',          region:'Southeast Asia',lat:16.87, lon:96.19, tz:6.5, tier:'EMERGING', s:['Trade','Manufacturing','Finance','Energy'],        rep:1},
+ {id:86,n:'Auckland',        c:'New Zealand',      region:'Oceania',       lat:-36.86,lon:174.76,tz:13,  tier:'REGIONAL', s:['Trade','Finance','Technology','Real Estate'],      rep:1},
+ {id:87,n:'Melbourne',       c:'Australia',        region:'Oceania',       lat:-37.81,lon:144.96,tz:11,  tier:'REGIONAL', s:['Finance','Technology','Real Estate','Trade'],      rep:1},
+ {id:88,n:'Panama City',     c:'Panama',           region:'Central America',lat:8.99, lon:-79.52,tz:-5,  tier:'REGIONAL', s:['Logistics','Finance','Trade','Real Estate'],       rep:1},
+ {id:89,n:'Kyiv',            c:'Ukraine',          region:'Europe',        lat:50.45, lon:30.52, tz:2,   tier:'REGIONAL', s:['Technology','Finance','Trade','Manufacturing'],    rep:1},
+ {id:90,n:'Baku',            c:'Azerbaijan',       region:'Central Asia',  lat:40.41, lon:49.87, tz:4,   tier:'REGIONAL', s:['Energy','Finance','Trade','Real Estate'],          rep:1},
+ {id:91,n:'Muscat',          c:'Oman',             region:'Middle East',   lat:23.61, lon:58.59, tz:4,   tier:'REGIONAL', s:['Energy','Trade','Finance','Logistics'],            rep:1},
+ {id:92,n:'Almaty',          c:'Kazakhstan',       region:'Central Asia',  lat:43.24, lon:76.95, tz:6,   tier:'EMERGING', s:['Energy','Finance','Trade','Manufacturing'],        rep:1},
+ {id:93,n:'Montevideo',      c:'Uruguay',          region:'South America', lat:-34.90,lon:-56.19,tz:-3,  tier:'EMERGING', s:['Finance','Trade','Agriculture','Technology'],      rep:1},
+ {id:94,n:'Medellín',        c:'Colombia',         region:'South America', lat:6.24,  lon:-75.58,tz:-5,  tier:'EMERGING', s:['Technology','Finance','Trade','Manufacturing'],    rep:1},
+ {id:95,n:'Lyon',            c:'France',           region:'Europe',        lat:45.75, lon:4.83,  tz:1,   tier:'REGIONAL', s:['Pharma','Manufacturing','Finance','Technology'],   rep:1},
+ {id:96,n:'Munich',          c:'Germany',          region:'Europe',        lat:48.14, lon:11.58, tz:1,   tier:'REGIONAL', s:['Manufacturing','Technology','Finance','Logistics'], rep:1},
+ {id:97,n:'Düsseldorf',      c:'Germany',          region:'Europe',        lat:51.23, lon:6.77,  tz:1,   tier:'REGIONAL', s:['Finance','Trade','Manufacturing','Logistics'],     rep:1},
+ {id:98,n:'Glasgow',         c:'United Kingdom',   region:'Europe',        lat:55.86, lon:-4.25, tz:0,   tier:'EMERGING', s:['Finance','Energy','Technology','Trade'],           rep:1},
+ {id:99,n:'Porto',           c:'Portugal',         region:'Europe',        lat:41.15, lon:-8.61, tz:0,   tier:'EMERGING', s:['Technology','Finance','Trade','Real Estate'],      rep:1},
+];
+
+const OVERVIEWS={
+  'North America':'A hub for enterprise finance, deep-tech venture capital, and cross-border trade corridors linking to Latin America and Europe.',
+  'South America':'Growing commerce corridor with strong commodity export networks, fintech innovation, and rising consumer markets.',
+  'Europe':'Established regulatory frameworks, dense financial infrastructure, and world-class logistics connecting East and West.',
+  'East Asia':'The manufacturing and semiconductor backbone of the global economy, with deep export networks and rapid technology adoption.',
+  'Southeast Asia':'Fast-growing trade and digital economy corridor, strategic logistics node between the Indian and Pacific Oceans.',
+  'South Asia':'The world\'s largest emerging market by population, with expanding fintech, IT services, and industrial manufacturing capacity.',
+  'Middle East':'Sovereign wealth hubs, energy commodity dominance, and rapid economic diversification through Vision programs.',
+  'Africa':'Frontier growth markets with expanding mobile finance, commodity wealth, and increasing foreign direct investment.',
+  'Oceania':'Stable regulatory environment, commodity export strength, and strategic Pacific gateway for Asia-Pacific trade.',
+  'Central Asia':'Energy resource corridor linking Europe and Asia, with increasing infrastructure investment and trade route development.',
+  'Central America':'Strategic maritime logistics gateway, free-trade zone operations, and Pan-American transport corridor.',
+};
+
+// ══════════════════════════════════════
+//  BUSINESS POOL
+// ══════════════════════════════════════
+const POOL={
+ Finance:[['Apex Capital Partners','Private equity, M&A advisory and structured deal origination'],['Meridian Asset Management','Multi-asset investment management across public and private markets'],['Crown Merchant Bank','Corporate finance, syndicated lending and bond issuance'],['Pacific Bridge Capital','Cross-border financing and trade credit for high-growth corridors'],['Vantage Credit Solutions','Working capital, receivables financing and supply-chain credit']],
+ Technology:[['GridLink Systems','Enterprise cloud infrastructure, data migration and managed services'],['Nexus AI Corp','AI-driven analytics, process automation and predictive intelligence'],['Cipher Tech Solutions','Cybersecurity, zero-trust architecture and compliance tooling'],['Helix Fintech','Payments API, embedded banking and B2B money-movement platforms'],['DataBridge Analytics','Real-time market data, business intelligence and custom dashboards']],
+ Trade:[['Global Trade Alliance','Import/export facilitation, customs advisory and trade compliance'],['SilkRoute Commodities','Commodities sourcing, trading and physical delivery across corridors'],['Meridian Import Group','Consumer goods procurement, QC inspection and fulfilment'],['Pacific Exchange Corp','Cross-border trade finance, letters of credit and FX hedging']],
+ Logistics:[['FreightMaster International','Full-service freight forwarding by air and sea across 80+ lanes'],['Harbour Logistics Group','Port operations, bonded warehousing and customs brokerage'],['SkyBridge Air Cargo','Time-critical air freight and charter for high-value shipments'],['Iron Road Logistics','Rail and road freight, intermodal solutions and last-mile delivery']],
+ Energy:[['Oasis Energy Partners','Oil & gas project financing, off-take agreements and M&A advisory'],['Verdant Power Capital','Renewable energy project development and PPA structuring'],['Stratos LNG Trading','LNG sourcing, trading and shipping across Atlantic and Pacific']],
+ 'Real Estate':[['Pinnacle Commercial Properties','Grade-A office, industrial and logistics real estate acquisition'],['Vantage Development Group','Mixed-use commercial development and project finance'],['CoreAsset REIT','Institutional real estate investment, portfolio management and exits']],
+ Manufacturing:[['Precision Industries Corp','Contract manufacturing, CNC machining and aerospace components'],['TechFab Solutions','Electronics manufacturing, PCB assembly and supply-chain management'],['MetalWorks Alliance','Structural steel fabrication, sheet metal and industrial components']],
+ Legal:[['Canary Legal LLP','International arbitration, M&A due diligence and cross-border compliance'],['Apex Trade Counsel','Trade law, sanctions advisory, export controls and regulatory affairs']],
+ Pharma:[['BioNexus Life Sciences','Pharma contract research, clinical trials and regulatory submissions'],['MedTrade International','Pharmaceutical import/export, cold-chain and registration services']],
+ Mining:[['Stratum Resources','Mineral extraction, exploration finance and royalty structuring'],['PacificOre Trading','Bulk minerals trading, offtake agreements and port logistics']],
+ Shipping:[['SeaLane Shipping Corp','Bulk carrier and tanker operations, voyage chartering and COAs'],['NordMarine Group','Ship management, crewing and vessel financing across global fleets']],
+ Agriculture:[['AgroTrade Partners','Agricultural commodity trading, futures hedging and origin sourcing'],['GreenField Export','Fresh produce, grains and soft commodities export facilitation']],
+ Luxury:[['Prestige Brand Group','Luxury goods distribution, retail licensing and brand partnerships']],
+ Media:[['Apex Media Ventures','Content licensing, IP management and broadcast rights trading'],['Digital Signal Corp','OTT platform infrastructure, ad-tech and streaming analytics']],
+};
+
+function getBiz(city){
+  const out=[];
+  city.s.forEach(sec=>{
+    const p=POOL[sec]||[];if(!p.length)return;
+    const i1=(city.id*7+city.s.indexOf(sec)*3)%p.length;
+    out.push({name:p[i1][0],sector:sec,desc:p[i1][1]});
+    const i2=(city.id*3+city.s.indexOf(sec)*5+1)%p.length;
+    if(i2!==i1)out.push({name:p[i2][0],sector:sec,desc:p[i2][1]});
+  });
+  return out;
+}
+
+// ══════════════════════════════════════
+//  LOADER
+// ══════════════════════════════════════
+let _ldPct=0;
+const _ldBar=document.getElementById('ldBar');
+const _ldTxts=['INITIALIZING NETWORK','LOADING INTEL MATRIX','MAPPING 100 NODES','ESTABLISHING LINKS','NETWORK ONLINE'];
+let _ldTxtIdx=0;
+
+(function runLoader(){
+  const step=()=>{
+    _ldPct+=Math.random()*3+1;
+    if(_ldPct>100)_ldPct=100;
+    _ldBar.style.width=_ldPct+'%';
+    if(_ldPct<100){
+      const delay=30+Math.random()*40;
+      if(Math.floor(_ldPct/25)>_ldTxtIdx){
+        _ldTxtIdx++;
+        document.getElementById('ldTxt').textContent=_ldTxts[Math.min(_ldTxtIdx,_ldTxts.length-1)];
+      }
+      setTimeout(step,delay);
+    } else {
+      document.getElementById('ldTxt').textContent='NETWORK ONLINE';
+      setTimeout(()=>{
+        document.getElementById('loader').classList.add('out');
+        document.getElementById('app').classList.add('vis');
+        setTimeout(()=>{document.getElementById('loader').classList.add('gone');startScan();},800);
+      },600);
+    }
+  };
+  setTimeout(step,300);
+})();
+
+// ══════════════════════════════════════
+//  THREE.JS GLOBE
+// ══════════════════════════════════════
+const R=1.0;
+const scene=new THREE.Scene();
+const camera=new THREE.PerspectiveCamera(42,innerWidth/innerHeight,0.1,100);
+camera.position.z=2.4;
+const renderer=new THREE.WebGLRenderer({canvas:document.getElementById('globe-canvas'),antialias:true,alpha:true});
+renderer.setSize(innerWidth,innerHeight);
+renderer.setPixelRatio(Math.min(devicePixelRatio,2));
+renderer.setClearColor(0x000000,0);
+const G=new THREE.Group();
+scene.add(G);
+
+// Stars
+const _sg=new THREE.BufferGeometry(),_sv=[];
+for(let i=0;i<3000;i++){const th=Math.random()*Math.PI*2,ph=Math.acos(Math.random()*2-1),r=9+Math.random()*14;_sv.push(r*Math.sin(ph)*Math.cos(th),r*Math.sin(ph)*Math.sin(th),r*Math.cos(ph))}
+_sg.setAttribute('position',new THREE.Float32BufferAttribute(_sv,3));
+scene.add(new THREE.Points(_sg,new THREE.PointsMaterial({color:0xffffff,size:0.012,transparent:true,opacity:0.40})));
+
+// ── Globe texture ───────────────────────
+function v3(lat,lon,r){const phi=(90-lat)*Math.PI/180,theta=(lon+180)*Math.PI/180;return new THREE.Vector3(-r*Math.sin(phi)*Math.cos(theta),r*Math.cos(phi),r*Math.sin(phi)*Math.sin(theta))}
+
+function mkTex(){
+  const W=2048,H=1024;
+  const cv=document.createElement('canvas');cv.width=W;cv.height=H;
+  const ctx=cv.getContext('2d');
+
+  // Ocean — bright saturated blue
+  const grad=ctx.createLinearGradient(0,0,0,H);
+  grad.addColorStop(0,'#002060');
+  grad.addColorStop(0.5,'#0038a0');
+  grad.addColorStop(1,'#002060');
+  ctx.fillStyle=grad;ctx.fillRect(0,0,W,H);
+
+  // Radial centre glow
+  const cg=ctx.createRadialGradient(W/2,H/2,0,W/2,H/2,H/2);
+  cg.addColorStop(0,'rgba(0,120,255,0.28)');
+  cg.addColorStop(1,'rgba(0,30,100,0)');
+  ctx.fillStyle=cg;ctx.fillRect(0,0,W,H);
+
+  function px(lon,lat){return[(lon+180)/360*W,(90-lat)/180*H]}
+
+  // Hex grid overlay (pointy-top hexagons)
+  {
+    const S=36; // hex size (pixels on texture)
+    const rowH=S*Math.sqrt(3);
+    const colW=S*1.5;
+    ctx.strokeStyle='rgba(0,180,255,0.18)';ctx.lineWidth=0.9;
+    const rows=Math.ceil(H/rowH)+2;
+    const cols=Math.ceil(W/colW)+2;
+    for(let r=0;r<rows;r++){
+      for(let c=0;c<cols;c++){
+        const cx=c*colW;
+        const cy=r*rowH+(c%2===0?0:rowH/2);
+        ctx.beginPath();
+        for(let a=0;a<6;a++){
+          const ang=Math.PI/180*(60*a-30);
+          const hx=cx+S*Math.cos(ang);
+          const hy=cy+S*Math.sin(ang);
+          a===0?ctx.moveTo(hx,hy):ctx.lineTo(hx,hy);
+        }
+        ctx.closePath();ctx.stroke();
+      }
+    }
+  }
+
+  const CONTS=[
+    // North America
+    [[-167,54],[-167,60],[-155,58],[-148,59],[-136,58],[-130,54],[-124,48],[-122,37],[-118,34],[-117,32],[-105,20],[-88,16],[-83,10],[-77,8],[-83,10],[-85,16],[-88,22],[-83,25],[-80,32],[-75,35],[-74,40],[-70,42],[-65,44],[-60,47],[-64,47],[-66,45],[-75,45],[-82,43],[-84,46],[-86,48],[-88,46],[-90,47],[-95,49],[-100,49],[-110,49],[-122,49],[-124,49],[-126,50],[-130,54],[-137,58],[-148,60],[-152,58],[-160,54],[-167,54]],
+    // South America
+    [[-80,9],[-78,8],[-72,12],[-62,10],[-60,5],[-52,2],[-50,0],[-35,-5],[-35,-10],[-38,-15],[-40,-20],[-43,-23],[-48,-26],[-50,-30],[-52,-33],[-57,-35],[-57,-38],[-63,-41],[-65,-46],[-65,-52],[-68,-54],[-65,-54],[-58,-52],[-57,-50],[-52,-44],[-60,-40],[-57,-35],[-50,-28],[-48,-24],[-45,-20],[-40,-14],[-38,-8],[-36,-5],[-50,0],[-52,2],[-55,5],[-60,8],[-62,10],[-72,12],[-80,9]],
+    // Europe
+    [[-9,36],[0,36],[4,38],[6,40],[18,40],[22,37],[25,38],[29,41],[29,42],[27,44],[28,45],[30,47],[23,48],[22,50],[24,54],[25,58],[25,62],[27,66],[27,70],[22,72],[18,73],[15,72],[18,70],[16,68],[14,65],[12,63],[5,60],[5,58],[5,55],[9,53],[5,52],[2,51],[2,50],[2,48],[1,46],[-1,44],[-2,43],[-4,40],[-4,38],[-2,37],[0,36],[-9,36]],
+    // Africa
+    [[10,37],[12,34],[32,30],[33,25],[37,22],[42,15],[44,12],[42,10],[42,8],[40,5],[38,2],[42,0],[42,-2],[40,-5],[38,-8],[35,-12],[38,-15],[38,-18],[35,-22],[30,-26],[26,-34],[18,-34],[17,-30],[15,-25],[14,-20],[14,-17],[17,-17],[17,-16],[13,-12],[10,-16],[5,-10],[2,2],[-3,4],[-8,5],[-10,5],[-15,8],[-15,10],[-17,12],[-17,14],[-16,16],[-14,17],[-13,20],[-15,24],[10,37]],
+    // Asia (main)
+    [[27,37],[38,37],[45,38],[50,42],[50,44],[48,46],[40,50],[38,54],[38,58],[30,60],[28,65],[28,70],[30,72],[50,72],[80,74],[100,73],[110,72],[120,70],[130,66],[140,68],[142,60],[134,56],[130,52],[132,48],[142,46],[144,44],[140,42],[136,34],[130,32],[122,30],[114,22],[106,18],[104,12],[100,6],[103,1],[108,-2],[114,-6],[116,-8],[114,-8],[108,-6],[100,2],[96,6],[90,8],[80,8],[78,12],[74,16],[68,22],[64,22],[60,20],[54,18],[50,14],[46,10],[44,12],[42,15],[37,22],[33,25],[32,30],[27,37]],
+    // Australia
+    [[114,-22],[114,-34],[118,-34],[122,-34],[130,-34],[132,-32],[136,-36],[140,-38],[144,-38],[148,-38],[150,-36],[152,-26],[152,-24],[150,-22],[146,-18],[140,-18],[138,-14],[134,-12],[130,-14],[128,-16],[124,-20],[122,-24],[120,-22],[116,-22],[114,-22]],
+    // Greenland
+    [[-28,70],[-20,72],[-18,76],[-22,78],[-30,82],[-40,83],[-44,83],[-52,80],[-54,76],[-50,74],[-45,72],[-40,70],[-34,70],[-28,70]],
+    // Iceland
+    [[-24,64],[-14,63],[-13,65],[-18,66],[-24,66],[-24,64]],
+    // UK
+    [[-5,50],[-3,51],[0,51],[0,52],[-1,53],[-2,54],[-4,55],[-5,58],[-6,58],[-6,56],[-4,55],[-3,54],[-2,52],[-3,51],[-5,50]],
+    // Japan
+    [[130,31],[131,33],[133,33],[135,35],[137,37],[138,36],[137,34],[135,34],[133,33],[130,31]],
+    // Borneo
+    [[109,1],[110,4],[115,7],[118,5],[117,2],[114,1],[110,1],[109,1]],
+    // Sumatra
+    [[95,5],[96,3],[100,0],[104,-3],[106,-5],[104,-5],[100,-2],[96,2],[95,5]],
+    // Madagascar
+    [[44,-12],[50,-13],[50,-18],[48,-22],[44,-25],[44,-22],[46,-18],[44,-14],[44,-12]],
+    // New Zealand
+    [[166,-46],[168,-46],[170,-44],[170,-42],[168,-41],[166,-43],[166,-46]],
+  ];
+
+  ctx.lineJoin='round';ctx.lineCap='round';
+
+  CONTS.forEach(pts=>{
+    ctx.beginPath();
+    pts.forEach(([lo,la],i)=>{const[x,y]=px(lo,la);i===0?ctx.moveTo(x,y):ctx.lineTo(x,y)});
+    ctx.closePath();
+    ctx.fillStyle='rgba(0,20,80,0.50)';ctx.fill();
+    ctx.strokeStyle='rgba(0,230,255,0.95)';ctx.lineWidth=3.2;ctx.stroke();
+  });
+
+  // Outer glow on continent edges
+  CONTS.forEach(pts=>{
+    ctx.beginPath();
+    pts.forEach(([lo,la],i)=>{const[x,y]=px(lo,la);i===0?ctx.moveTo(x,y):ctx.lineTo(x,y)});
+    ctx.closePath();
+    ctx.strokeStyle='rgba(0,210,255,0.30)';ctx.lineWidth=10;ctx.stroke();
+  });
+
+  // Inner bright highlight
+  CONTS.forEach(pts=>{
+    ctx.beginPath();
+    pts.forEach(([lo,la],i)=>{const[x,y]=px(lo,la);i===0?ctx.moveTo(x,y):ctx.lineTo(x,y)});
+    ctx.closePath();
+    ctx.strokeStyle='rgba(180,255,255,0.45)';ctx.lineWidth=1.2;ctx.stroke();
+  });
+
+  // Lat/lon grid (on top of hex, under continents already drawn)
+  ctx.strokeStyle='rgba(0,150,255,0.14)';ctx.lineWidth=0.7;
+  [-60,-30,0,30,60].forEach(lat=>{const[,y]=px(0,lat);ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(W,y);ctx.stroke()});
+  for(let lo=-180;lo<=180;lo+=30){const[x]=px(lo,0);ctx.beginPath();ctx.moveTo(x,0);ctx.lineTo(x,H);ctx.stroke()}
+
+  // Equator highlight
+  const[,ey]=px(0,0);
+  ctx.strokeStyle='rgba(0,220,255,0.28)';ctx.lineWidth=1.6;
+  ctx.beginPath();ctx.moveTo(0,ey);ctx.lineTo(W,ey);ctx.stroke();
+
+  return new THREE.CanvasTexture(cv);
+}
+
+// Globe sphere
+const globeMat=new THREE.MeshPhongMaterial({
+  map:mkTex(),
+  emissive:new THREE.Color(0x003090),
+  emissiveIntensity:1.4,
+  shininess:10,
+  specular:new THREE.Color(0x0033aa),
+});
+G.add(new THREE.Mesh(new THREE.SphereGeometry(R,64,64),globeMat));
+
+// Atmosphere — stronger neon rim glow
+[[1.02,0x00aaff,0.28],[1.055,0x0055ff,0.18],[1.10,0x0033cc,0.10],[1.20,0x001aaa,0.05]].forEach(([s,c,o])=>{
+  G.add(new THREE.Mesh(new THREE.SphereGeometry(R*s,32,32),
+    new THREE.MeshBasicMaterial({color:c,transparent:true,opacity:o,side:THREE.BackSide,blending:THREE.AdditiveBlending,depthWrite:false})));
+});
+
+// Lighting — brighter overall
+scene.add(new THREE.AmbientLight(0x2244cc,3.5));
+const sun=new THREE.DirectionalLight(0x4488ff,1.8);sun.position.set(3,2,5);scene.add(sun);
+const back=new THREE.DirectionalLight(0x002266,0.5);back.position.set(-3,-1,-3);scene.add(back);
+
+// Grid lines on globe
+const lm=new THREE.LineBasicMaterial({color:0x002266,transparent:true,opacity:0.25});
+[-60,-30,0,30,60].forEach(lat=>{const pts=[];for(let lo=0;lo<=360;lo+=3)pts.push(v3(lat,lo-180,R*1.001));G.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts),lm))});
+for(let lo=0;lo<360;lo+=30){const pts=[];for(let la=-90;la<=90;la+=3)pts.push(v3(la,lo,R*1.001));G.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts),lm))}
+
+// City pins
+const pGeo=new THREE.SphereGeometry(0.015,8,8);
+const hGeo=new THREE.SphereGeometry(0.055,6,6);
+const hMat=new THREE.MeshBasicMaterial({visible:false});
+const pins=[],hits=[],lblEls=[];
+
+CITIES.forEach((city,idx)=>{
+  const pos=v3(city.lat,city.lon,R);
+  const dir=pos.clone().normalize();
+  const mat=new THREE.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:0,depthTest:false});
+  const pin=new THREE.Mesh(pGeo,mat);
+  pin.position.copy(pos.clone().add(dir.multiplyScalar(0.02)));
+  pin.renderOrder=5;pin.visible=false;pin.userData={idx};G.add(pin);pins.push(pin);
+  const hit=new THREE.Mesh(hGeo,hMat.clone());
+  hit.position.copy(pin.position);hit.userData={idx};hit.visible=false;G.add(hit);hits.push(hit);
+
+  // Label DOM element
+  const el=document.createElement('div');
+  el.className='clab';el.dataset.idx=idx;
+  el.innerHTML=`<div class="clab-name">${city.n}</div><div class="clab-time" id="clt${idx}">—:— LOCAL</div><div class="clab-ll">${Math.abs(city.lat).toFixed(1)}°${city.lat>=0?'N':'S'} / ${Math.abs(city.lon).toFixed(1)}°${city.lon>=0?'E':'W'}</div>`;
+  document.getElementById('labelWrap').appendChild(el);
+  lblEls.push(el);
+});
+
+// Scan ring
+const srPts=[];for(let a=0;a<=360;a+=2)srPts.push(new THREE.Vector3(Math.cos(a*Math.PI/180),0,Math.sin(a*Math.PI/180)));
+const scanRing=new THREE.Line(new THREE.BufferGeometry().setFromPoints(srPts),new THREE.LineBasicMaterial({color:0x00e5ff,transparent:true,opacity:0}));
+scanRing.visible=false;G.add(scanRing);
+
+// ══════════════════════════════════════
+//  SCAN ANIMATION
+// ══════════════════════════════════════
+let _scanActive=false,_scanY=R*1.1;
+let _auto=false,_scanDoneFlag=false;
+const SCAN_DUR=5500;
+
+function hexStr(len){const h='0123456789ABCDEF';let s='';for(let i=0;i<len;i++){if(i&&i%4===0)s+=' ';s+=h[Math.random()*16|0]}return s}
+let _hexInt=null;
+function updateHex(){['hexL1','hexL2','hexL3'].forEach(id=>{document.getElementById(id).textContent=hexStr(80)})}
+
+function startScan(){
+  _scanActive=true;_scanY=R*1.08;
+  scanRing.visible=true;scanRing.material.opacity=0.80;
+  pins.forEach(p=>{p.visible=false;p.material.opacity=0});
+  hits.forEach(h=>{h.visible=false});
+  lblEls.forEach(e=>{e.classList.remove('vis')});
+
+  document.getElementById('scanLabel').style.display='block';
+  document.getElementById('hintLabel').style.display='none';
+  document.getElementById('scanPanel').classList.add('vis');
+  document.getElementById('hexWrap').classList.add('vis');
+  _hexInt=setInterval(updateHex,120);updateHex();
+
+  const start=Date.now();
+  const _SPEED=R*2.18/SCAN_DUR;
+
+  function tick(){
+    if(!_scanActive)return;
+    const t=Date.now()-start;
+    const prog=Math.min(t/SCAN_DUR,1);
+    _scanY=R*1.08-R*2.18*prog;
+
+    // Update scan ring
+    const sr=Math.sqrt(Math.max(0,R*R-_scanY*_scanY));
+    scanRing.position.y=_scanY;
+    scanRing.scale.x=sr>0?sr/R:0.001;
+    scanRing.scale.z=sr>0?sr/R:0.001;
+
+    // Node counter
+    const nodes=Math.floor(prog*100);
+    document.getElementById('spNodes').textContent=nodes.toString().padStart(3,'0')+' / 100';
+    const lat=90-180*prog;
+    document.getElementById('spLat').textContent=Math.abs(lat).toFixed(1)+'° '+(lat>=0?'N':'S');
+
+    // Reveal pins
+    pins.forEach((p,i)=>{
+      if(!p.visible){
+        const cityPhi=(90-CITIES[i].lat)*Math.PI/180;
+        const cityY=R*Math.cos(cityPhi);
+        if(cityY>=_scanY-0.03){
+          p.visible=true;hits[i].visible=true;p.material.opacity=1.5;
+          lblEls[i].classList.add('vis');
+        }
+      } else if(p.material.opacity>0.92){
+        p.material.opacity=Math.max(0.92,p.material.opacity-0.05);
+      }
+    });
+
+    if(prog<1){requestAnimationFrame(tick)}
+    else{completeScan()}
+  }
+  tick();
+}
+
+function completeScan(){
+  _scanActive=false;
+  clearInterval(_hexInt);
+  scanRing.visible=false;
+  document.getElementById('hexWrap').classList.remove('vis');
+
+  // Fade out labels
+  lblEls.forEach(e=>{e.classList.remove('vis')});
+
+  // Scramble STATUS → ONLINE
+  let sc=0;const chars='ABCDEFGHIJKLMNOPQRSTUVWXYZ1234567890';
+  const spSt=document.getElementById('spStatus');
+  const scInt=setInterval(()=>{
+    if(sc++<12)spSt.textContent=Array.from({length:6},()=>chars[Math.random()*chars.length|0]).join('');
+    else{spSt.textContent='ONLINE';spSt.classList.add('lsp-online');clearInterval(scInt)}
+  },80);
+
+  // Show scan done overlay
+  const sd=document.getElementById('scanDone');
+  sd.classList.add('vis');
+  let scrambles=0;
+  const scrambleInt=setInterval(()=>{
+    if(scrambles++<10)document.getElementById('sdMid').textContent='LAB 100 · '+'ONLINE'.split('').map(c=>Math.random()>.5?chars[Math.random()*chars.length|0]:c).join('');
+    else{document.getElementById('sdMid').textContent='LAB 100 · ONLINE';clearInterval(scrambleInt)}
+  },80);
+  setTimeout(()=>sd.classList.remove('vis'),2200);
+
+  // Update status label
+  document.getElementById('scanLabel').style.display='none';
+  document.getElementById('hintLabel').style.display='block';
+
+  // Update header status
+  document.getElementById('statusDot').style.background='var(--green)';
+  document.getElementById('statusDot').style.boxShadow='0 0 6px var(--green)';
+  document.getElementById('statusTxt').textContent='NETWORK ACTIVE';
+
+  // Show UI
+  setTimeout(()=>{
+    document.getElementById('netPanel').classList.add('vis');
+    document.getElementById('agentsBtn').classList.add('vis');
+    document.getElementById('xyWrap').classList.add('vis');
+    document.getElementById('filterBar').classList.add('vis');
+    document.getElementById('footer').classList.add('vis');
+    document.getElementById('viewTabs').classList.add('vis');
+    _auto=true;
+    positionPanels();
+    buildFilterCounts();
+    _scanDoneFlag=true;
+  },400);
+}
+
+function positionPanels(){
+  // Position net panel and agents btn vertically
+  const mid=window.innerHeight/2;
+  document.getElementById('netPanel').style.top=(mid+20)+'px';
+  document.getElementById('agentsBtn').style.top=(mid-20)+'px';
+  document.getElementById('xyWrap').style.bottom='62px';
+}
+
+function buildFilterCounts(){
+  ['Finance','Technology','Manufacturing','Real Estate','Energy','Logistics','Legal'].forEach(sec=>{
+    const cnt=CITIES.filter(c=>c.s.includes(sec)).length;
+    const el=document.getElementById('fct-'+sec);
+    if(el)el.textContent=cnt;
+  });
+}
+
+window.setView=function(v){
+  document.getElementById('vtCities').classList.toggle('active',v==='cities');
+  document.getElementById('vtAgents').classList.toggle('active',v==='agents');
+};
+
+// ══════════════════════════════════════
+//  CAMERA / CONTROLS
+// ══════════════════════════════════════
+let _drag=false,_px=0,_py=0;
+let _ry=0.3,_rx=-0.08,_try=0.3,_trx=-0.08;
+let _zoom=2.4,_tzoom=2.4;
+const CV=document.getElementById('globe-canvas');
+CV.addEventListener('mousedown',e=>{_drag=true;_px=e.clientX;_py=e.clientY;_auto=false});
+CV.addEventListener('mousemove',e=>{if(_drag){_try+=(e.clientX-_px)*0.005;_trx+=(e.clientY-_py)*0.003;_trx=Math.max(-1.3,Math.min(1.3,_trx));_px=e.clientX;_py=e.clientY}});
+CV.addEventListener('mouseup',()=>_drag=false);
+CV.addEventListener('mouseleave',()=>_drag=false);
+CV.addEventListener('wheel',e=>{_tzoom=Math.max(1.6,Math.min(5.5,_tzoom+e.deltaY*0.001))},{passive:true});
+
+// Touch
+let _t1=null,_tpx=0,_tpy=0,_td0=0,_tpnch=false;
+CV.addEventListener('touchstart',e=>{if(e.touches.length===1){_t1=e.touches[0];_tpx=_t1.clientX;_tpy=_t1.clientY;_auto=false;_tpnch=false}else if(e.touches.length===2){_tpnch=true;_td0=Math.hypot(e.touches[0].clientX-e.touches[1].clientX,e.touches[0].clientY-e.touches[1].clientY)}},{passive:true});
+CV.addEventListener('touchmove',e=>{if(_tpnch&&e.touches.length===2){const d=Math.hypot(e.touches[0].clientX-e.touches[1].clientX,e.touches[0].clientY-e.touches[1].clientY);_tzoom=Math.max(1.6,Math.min(5.5,_tzoom-(d-_td0)*0.004));_td0=d}else if(!_tpnch&&e.touches.length===1){_try+=(e.touches[0].clientX-_tpx)*0.005;_trx+=(e.touches[0].clientY-_tpy)*0.003;_trx=Math.max(-1.3,Math.min(1.3,_trx));_tpx=e.touches[0].clientX;_tpy=e.touches[0].clientY}},{passive:true});
+CV.addEventListener('touchend',()=>{_t1=null;_tpnch=false});
+
+// Raycasting
+const RC=new THREE.Raycaster(),M2=new THREE.Vector2();
+let hovIdx=-1,selIdx=-1;
+const tip=document.getElementById('tip');
+let _mxRaw=0,_myRaw=0;
+window.addEventListener('mousemove',e=>{
+  _mxRaw=e.clientX;_myRaw=e.clientY;
+  M2.x=(e.clientX/innerWidth)*2-1;M2.y=-(e.clientY/innerHeight)*2+1;
+  tip.style.left=(e.clientX+14)+'px';tip.style.top=(e.clientY-4)+'px';
+  const latD=((0.5-e.clientY/innerHeight)*180).toFixed(1);
+  const lonD=((e.clientX/innerWidth-0.5)*360).toFixed(1);
+  document.getElementById('cbLat').textContent=Math.abs(latD)+'° '+(latD>=0?'N':'S');
+  document.getElementById('cbLon').textContent=Math.abs(lonD)+'° '+(lonD>=0?'E':'W');
+  document.getElementById('footerCoord').textContent=Math.abs(latD)+'° '+(latD>=0?'N':'S')+' · '+Math.abs(lonD)+'° '+(lonD>=0?'E':'W');
+});
+window.addEventListener('click',()=>{if(hovIdx>=0&&_scanDoneFlag)openPanel(hovIdx)});
+
+// Clock
+function tick(){
+  const n=new Date();
+  const h=n.getUTCHours().toString().padStart(2,'0'),m=n.getUTCMinutes().toString().padStart(2,'0'),s=n.getUTCSeconds().toString().padStart(2,'0');
+  document.getElementById('coordTime').textContent=h+':'+m+':'+s;
+  // Update city local times
+  CITIES.forEach((city,i)=>{
+    const el=document.getElementById('clt'+i);
+    if(!el)return;
+    const utcMs=Date.now()+n.getTimezoneOffset()*60000;
+    const loc=new Date(utcMs+city.tz*3600000);
+    el.textContent=loc.getHours().toString().padStart(2,'0')+':'+loc.getMinutes().toString().padStart(2,'0')+' LOCAL';
+  });
+}
+setInterval(tick,1000);tick();
+
+// XY canvas
+function drawXY(){
+  const c=document.getElementById('xyCanvas');
+  const ctx=c.getContext('2d');
+  ctx.clearRect(0,0,60,60);
+  const cx=30,cy=30,r=22;
+  ctx.strokeStyle='rgba(0,229,255,0.18)';ctx.lineWidth=1;
+  ctx.beginPath();ctx.moveTo(cx-r,cy);ctx.lineTo(cx+r,cy);ctx.stroke();
+  ctx.beginPath();ctx.moveTo(cx,cy-r);ctx.lineTo(cx,cy+r);ctx.stroke();
+  const rx=(_ry%(Math.PI*2))/(Math.PI*2);
+  const ry=(_rx+1.3)/2.6;
+  const dotX=cx+(rx-.5)*r*2*0.4;
+  const dotY=cy+(ry-.5)*r*2*0.4;
+  ctx.fillStyle='rgba(0,229,255,0.70)';
+  ctx.beginPath();ctx.arc(dotX,dotY,2.5,0,Math.PI*2);ctx.fill();
+  ctx.fillStyle='rgba(0,229,255,0.35)';
+  ctx.beginPath();ctx.arc(cx+r*0.7,cy,2,0,Math.PI*2);ctx.fill();
+  document.getElementById('xyX').textContent=((_ry*180/Math.PI)%360|0)+'°';
+  document.getElementById('xyY').textContent=((_rx*180/Math.PI)|0)+'°';
+}
+
+// Signal bars
+(function buildSig(){
+  const sb=document.getElementById('sigBars');
+  const heights=[4,7,10,14,10,8,12,14,10,6];
+  heights.forEach(h=>{const d=document.createElement('div');d.className='sb';d.style.height=h+'px';sb.appendChild(d)});
+  setInterval(()=>{
+    Array.from(sb.children).forEach(b=>{
+      if(Math.random()>.7)b.style.opacity=(0.3+Math.random()*0.7).toFixed(2);
+    });
+  },400);
+})();
+
+// ══════════════════════════════════════
+//  CITY PANEL
+// ══════════════════════════════════════
+function openPanel(idx){
+  selIdx=idx;
+  const city=CITIES[idx];
+  document.getElementById('cpNode').textContent='// NODE-'+idx.toString().padStart(3,'0');
+  document.getElementById('cpCity').textContent=city.n;
+  document.getElementById('cpCountry').textContent=city.c;
+  document.getElementById('cpRegion').textContent=city.region.toUpperCase();
+  document.getElementById('cpLL').textContent=Math.abs(city.lat).toFixed(2)+'° '+(city.lat>=0?'N':'S')+' · '+Math.abs(city.lon).toFixed(2)+'° '+(city.lon>=0?'E':'W')+' UTC'+(city.tz>=0?'+':'')+city.tz;
+  document.getElementById('cpReps').textContent=city.rep;
+  document.getElementById('cpSects').textContent=city.s.length;
+  document.getElementById('cpTags').innerHTML=city.s.map(s=>`<span class="cp-tag">${s}</span>`).join('');
+  document.getElementById('cpOverview').textContent=(OVERVIEWS[city.region]||'Global commerce hub with diverse industry connections.');
+  document.getElementById('cpBiz').innerHTML=getBiz(city).map(b=>`<div class="biz-row"><div class="biz-dot"></div><div><div class="biz-name">${b.name}</div><div class="biz-sector">${b.sector}</div></div></div>`).join('');
+
+  const utcMs=Date.now()+new Date().getTimezoneOffset()*60000;
+  const loc=new Date(utcMs+city.tz*3600000);
+  document.getElementById('cpTime').textContent=loc.getHours().toString().padStart(2,'0')+' · '+loc.getMinutes().toString().padStart(2,'0')+' · '+loc.getSeconds().toString().padStart(2,'0');
+  document.getElementById('cityPanel').classList.add('open');
+
+  // Highlight selected pin
+  pins.forEach((p,i)=>{p.material.color.setHex(i===idx?0xffffff:0x88ccff);p.material.opacity=i===idx?1.0:0.65});
+  // Zoom toward city
+  _try=_ry;_trx=_rx;
+}
+
+window.closePanel=function(){
+  document.getElementById('cityPanel').classList.remove('open');
+  selIdx=-1;
+  pins.forEach((p,i)=>{p.material.color.setHex(0xffffff);p.material.opacity=0.92});
+};
+
+// ══════════════════════════════════════
+//  SEARCH / DIRECTORY
+// ══════════════════════════════════════
+let _sopen=false,_filter='ALL';
+const _allBiz=CITIES.flatMap(city=>getBiz(city).map(b=>({...b,cn:city.n,cid:city.id})));
+
+function renderSearch(q){
+  const ql=(q||'').toLowerCase().trim();
+  const res=_allBiz.filter(b=>{
+    const fm=_filter==='ALL'||b.sector===_filter;
+    const qm=!ql||b.name.toLowerCase().includes(ql)||b.sector.toLowerCase().includes(ql)||b.cn.toLowerCase().includes(ql)||b.desc.toLowerCase().includes(ql);
+    return fm&&qm;
+  }).slice(0,80);
+  document.getElementById('spResults').innerHTML=res.map(b=>`<div class="spi" onclick="openPanel(${b.cid});toggleSearch(false)"><div class="spi-name">${b.name}</div><div class="spi-sub"><span class="spi-city">${b.cn}</span><span class="spi-sec">${b.sector}</span></div></div>`).join('');
+}
+
+window.toggleSearch=function(force){
+  _sopen=force!==undefined?force:!_sopen;
+  document.getElementById('searchPanel').classList.toggle('open',_sopen);
+  if(_sopen){renderSearch('');setTimeout(()=>document.getElementById('sphInp').focus(),450)}
+};
+
+document.getElementById('sphInp').addEventListener('input',e=>renderSearch(e.target.value));
+
+window.setFilter=function(el,f){
+  _filter=f;
+  document.querySelectorAll('.fb').forEach(b=>b.classList.remove('active'));
+  el.classList.add('active');
+  if(!_scanDoneFlag)return;
+  pins.forEach((p,i)=>{
+    const show=f==='ALL'||CITIES[i].s.includes(f);
+    p.visible=show;hits[i].visible=show;
+    p.material.opacity=show?0.92:0;
+  });
+};
+
+window.toggleAgents=function(){
+  document.getElementById('agentsBtn').textContent=
+    document.getElementById('agentsBtn').textContent.includes('AGENTS VIEW')?'CITIES VIEW':'AGENTS VIEW';
+};
+
+// ══════════════════════════════════════
+//  ANIMATE LOOP
+// ══════════════════════════════════════
+const CLK=new THREE.Clock();
+function animate(){
+  requestAnimationFrame(animate);
+  const t=CLK.getElapsedTime();
+
+  if(_auto&&!_scanActive)_try+=0.0012;
+  _ry+=(_try-_ry)*0.07;_rx+=(_trx-_rx)*0.07;
+  _zoom+=(_tzoom-_zoom)*0.08;
+  G.rotation.y=_ry;G.rotation.x=_rx;
+  camera.position.z=_zoom;
+
+  // Pin pulse
+  pins.forEach((p,i)=>{
+    if(!p.visible)return;
+    const sel=i===selIdx;
+    p.scale.setScalar(sel?1+0.4*(Math.sin(t*3)*0.5+0.5):1+0.15*(Math.sin(t*1.6+i*0.4)*0.5+0.5));
+  });
+
+  // Raycaster
+  RC.setFromCamera(M2,camera);
+  const h=RC.intersectObjects(hits.filter(hh=>hh.visible));
+  const nh=h.length>0?h[0].object.userData.idx:-1;
+  if(nh!==hovIdx){
+    hovIdx=nh;
+    if(hovIdx>=0){tip.textContent=CITIES[hovIdx].n+' · '+CITIES[hovIdx].c;tip.classList.add('show');document.body.style.cursor='pointer'}
+    else{tip.classList.remove('show');document.body.style.cursor='default'}
+  }
+
+  // City label positions (via Three.js project)
+  if(_scanActive||_scanDoneFlag){
+    lblEls.forEach((el,i)=>{
+      if(!pins[i].visible){el.style.display='none';return}
+      const worldPos=pins[i].position.clone();
+      const q=new THREE.Quaternion().setFromEuler(G.rotation);
+      worldPos.applyQuaternion(q);
+      const camDir=camera.position.clone().normalize();
+      const pinDir=worldPos.clone().normalize();
+      if(pinDir.dot(camDir)<0.12){el.style.display='none';return}
+      const proj=worldPos.clone().project(camera);
+      const sx=(proj.x*.5+.5)*innerWidth;
+      const sy=(-proj.y*.5+.5)*innerHeight;
+      el.style.left=sx+'px';el.style.top=sy+'px';
+      el.style.display=el.classList.contains('vis')?'block':'none';
+    });
+  }
+
+  drawXY();
+  renderer.render(scene,camera);
+}
+animate();
+
+window.addEventListener('resize',()=>{
+  camera.aspect=innerWidth/innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(innerWidth,innerHeight);
+  positionPanels();
+});
+</script>
+</body>
+</html>
